@@ -2,7 +2,7 @@ const db = require("../db/conexion")
 
 function perteneceAORG(...rolesPermitidos) {
     return async (req, res, next) => {
-        const organizacionId = req.params.orgId ?? req.body.organizacion_id;
+        const organizacionId = req.params.orgId ?? req.body.organizacion_id ?? req.body.organizador_id;
 
         if (!organizacionId) {
             return res.status(400).send("Falta la organizacion")

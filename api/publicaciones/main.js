@@ -1,7 +1,8 @@
 const router = require("express").Router()
 const db = require('../../db/conexion')
 
-const middleware = require("../middleware")
+const middleware = require("../middleware");
+const perteneceAORG = require("../pertenece");
 
 //obtener publicaciones
 router.get("/", (req, res, next) => {
@@ -72,7 +73,7 @@ router.get("/org/:id", (req, res, next) => {
 
 
 //crear publicaciones con autorizacion
-router.post("/crear", middleware, (req, res, next) => {
+router.post("/crear", middleware, perteneceAORG(1), (req, res, next) => {
     const { titulo, descripcion, img_url, organizador_id, activo } = req.body
 
     const sql = "INSERT INTO publicaciones (titulo, descripcion, img_url, organizador_id, activo) VALUES (?, ?, ?, ? ,?)";
