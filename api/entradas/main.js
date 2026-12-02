@@ -38,6 +38,8 @@ router.get("/", (req, res) => {
         });
 });
 
+
+
 // Crear una entrada
 router.post("/", middleware, perteneceAEvento(), (req, res) => {
     const { eventoId } = req.params;

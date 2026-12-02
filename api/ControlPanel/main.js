@@ -25,42 +25,65 @@ router.get("/recaudado/:id", middleware, (req, res, next) => {
         })
 })
 
-// Eventos de la organización y entradas vendidas por evento
-router.get("/entradas/:orgId", middleware, perteneceAORG(), async (req, res) => {
-    try {
-        const sql = `
-            SELECT
-                ev.id_evento,
-                ev.nombre,
-                ev.fecha,
-                ev.hora,
-                ev.capacidad,
-                ev.imagen,
-                COALESCE(ventas.entradas_vendidas, 0) AS entradas_vendidas
-            FROM eventos ev
-            LEFT JOIN (
+// Eventos de la organización con entradas vendidas por evento
+router.get("/entradas/:orgId/eventos",middleware,perteneceAORG(), async (req, res) => {
+        try {
+            const sql = `
                 SELECT
-                    en.evento_id,
-                    SUM(dc.cantidad) AS entradas_vendidas
-                FROM entradas en
+                    ev.id_evento,
+                    ev.nombre,
+                    ev.fecha,
+                    ev.hora,
+                    ev.capacidad,
+                    ev.imagen,
+                    COALESCE(SUM(dc.cantidad), 0) AS entradas_vendidas
+                FROM eventos ev
+                LEFT JOIN entradas en
+                    ON en.evento_id = ev.id_evento
+                LEFT JOIN detalle_compras dc
+                    ON dc.entrada_id = en.id_entrada
+                WHERE ev.organizacion_id = ?
+                    AND ev.activo = 1
+                GROUP BY
+                    ev.id_evento,
+                    ev.nombre,
+                    ev.fecha,
+                    ev.hora,
+                    ev.capacidad,
+                    ev.imagen
+                ORDER BY ev.fecha ASC
+            `;
+
+            const [eventos] = await db.query(sql, [req.org.id]);
+            return res.status(200).json(eventos);
+        } catch (error) {
+            console.error(error);
+            return res.status(500).send("No se pudieron cargar los eventos");
+        }
+    }
+);
+
+// Total de entradas vendidas por la organización
+router.get("/entradas/:orgId",middleware,perteneceAORG(), async (req, res) => {
+        try {
+            const sql = `
+                SELECT COALESCE(SUM(dc.cantidad), 0) AS entradas_vendidas
+                FROM eventos ev
+                JOIN entradas en
+                    ON en.evento_id = ev.id_evento
                 JOIN detalle_compras dc
                     ON dc.entrada_id = en.id_entrada
-                GROUP BY en.evento_id
-            ) ventas
-                ON ventas.evento_id = ev.id_evento
-            WHERE ev.organizacion_id = ?
-                AND ev.activo = 1
-            ORDER BY ev.fecha ASC
-        `;
+                WHERE ev.organizacion_id = ?
+            `;
 
-        const [eventos] = await db.query(sql, [req.org.id]);
-        return res.status(200).json(eventos);
-    } catch (error) {
-        console.error(error);
-        return res.status(500).send("No se pudieron cargar las entradas");
+            const [filas] = await db.query(sql, [req.org.id]);
+            return res.status(200).json(filas[0]);
+        } catch (error) {
+            console.error(error);
+            return res.status(500).send("No se pudo obtener el total de entradas");
+        }
     }
-});
-
+);
 
 //total rrpp
 router.get("/RRPP/:id", middleware, (req, res, next) => {
