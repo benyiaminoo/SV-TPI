@@ -42,7 +42,7 @@ router.get("/", (req, res, next) => {
 //obtener publicaciones por id
 router.get("/:id", (req, res, next) => {
     const { id } = req.params
-    const sql = "SELECT * FROM publicaciones WHERE id_publicacion = ?"
+    const sql = "SELECT * FROM publicaciones WHERE id_publicacion = ? "
 
     db.query(sql, [id])
         .then(([rows]) => {
@@ -58,7 +58,7 @@ router.get("/:id", (req, res, next) => {
 //obtener publicaciones por id de organizacion
 router.get("/org/:id", (req, res, next) => {
     const { id } = req.params
-    const sql = "SELECT * FROM publicaciones WHERE organizador_id = ?"
+    const sql = "SELECT * FROM publicaciones WHERE organizador_id = ? ORDER BY fecha_creacion DESC"
 
     db.query(sql, [id])
         .then(([rows]) => {
