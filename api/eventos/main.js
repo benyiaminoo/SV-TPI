@@ -4,6 +4,16 @@ const db = require('../../db/conexion')
 const middleware = require("../middleware")
 const perteneceAOrg = require("../pertenece");
 
+const fileUpload = require("express-fileupload");
+const { guardarImagen } = require("../archivos");
+
+router.use(fileUpload({
+    createParentPath: true,                  // crea uploads/publicaciones si no existe
+    limits: { fileSize: 5 * 1024 * 1024 },   // máximo 5 MB
+    abortOnLimit: true,                      // si pasa de 5 MB, responde 413 y corta
+}));
+
+
 //obtener eventos
 router.get("/", (req, res, next) => {
 
@@ -23,7 +33,7 @@ router.get("/", (req, res, next) => {
         const n = parseInt(limite);
         if (!Number.isNaN(n) && n > 0) {
             sql += " LIMIT ?";
-            valores.push(Math.min(n,50));
+            valores.push(Math.min(n, 50));
         }
     }
 
@@ -73,22 +83,31 @@ router.get("/org/:id", (req, res, next) => {
 
 
 //crear eventos con autorizacion
-router.post("/crear", middleware, perteneceAOrg(1) , (req, res, next) => {
-    const { nombre, lugar, fecha, hora, capacidad } = req.body
+router.post("/crear", middleware, perteneceAOrg(1), async (req, res, next) => {
+    const { nombre, fecha, capacidad, imagen, lugar, hora, descripcion } = req.body
 
-    const sql = "INSERT INTO eventos (nombre, organizacion_id, fecha, capacidad, lugar, hora) VALUES (?, ?, ?, ?, ?, ?)";
+    try {
+        // Por defecto, la URL que escribió el usuario (puede venir vacía)
+        let imgUrl = req.body.imagen || "";
 
-    db.query(sql, [nombre, req.org.id, fecha, capacidad, lugar, hora])
-        .then(() => {
-            res.status(201).send("evento creado")
-            console.log("Se creó un evento")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
+        // Si subió un archivo, tiene prioridad sobre la URL
+        if (req.files?.imagen) {
+            imgUrl = await guardarImagen(req.files.imagen, "eventos");
+        }
 
+        const sql = "INSERT INTO eventos (nombre, organizacion_id, fecha, capacidad, imagen, lugar, hora, descripcion) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        const [resultado] = await db.query(sql, [nombre, req.org.id, fecha, capacidad, imgUrl, lugar, hora, descripcion])
+
+        res.status(201).json({ id_evento: resultado.insertId });
+        console.log("Se creó un evento");
+    } catch (error) {
+        if (error.status) {
+            return res.status(error.status).send(error.message);
+        }
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+});
 
 //eliminar evento
 router.delete("/:id", middleware, (req, res, next) => {
