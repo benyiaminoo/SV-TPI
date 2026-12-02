@@ -5,7 +5,7 @@ const middleware = require("../middleware");
 const perteneceAEvento = require("../perteneceAEvento");
 
 // Valida y limpia los datos que llegan del cliente
-function validarEntrada({ nombre, precio, cantidad }) {
+function validarEntrada({ nombre, precio, cantidad, descripcion_corta }) {
     const precioNumero = Number(precio);
     const cantidadNumero = Number(cantidad);
 
@@ -18,9 +18,12 @@ function validarEntrada({ nombre, precio, cantidad }) {
     if (!Number.isInteger(cantidadNumero) || cantidadNumero < 0) {
         return { error: "La cantidad debe ser un número entero mayor o igual a 0" };
     }
+    if (descripcion_corta != null && typeof descripcion_corta !== "string") {
+        return { error: "La descripción corta no es válida" };
+    }
 
     return {
-        datos: { nombre: nombre.trim(), precio: precioNumero, cantidad: cantidadNumero },
+        datos: { nombre: nombre.trim(), precio: precioNumero, cantidad: cantidadNumero, descripcion_corta: (descripcion_corta ?? "").trim() },
     };
 }
 
@@ -28,7 +31,7 @@ function validarEntrada({ nombre, precio, cantidad }) {
 router.get("/", (req, res) => {
     const { eventoId } = req.params;
 
-    const sql = "SELECT id_entrada, nombre, precio, cantidad FROM entradas WHERE evento_id = ?";
+    const sql = "SELECT id_entrada, nombre, descripcion_corta, precio, cantidad FROM entradas WHERE evento_id = ?";
 
     db.query(sql, [eventoId])
         .then(([filas]) => res.status(200).json(filas))
@@ -47,9 +50,9 @@ router.post("/", middleware, perteneceAEvento(), (req, res) => {
 
     if (error) return res.status(400).send(error);
 
-    const sql = "INSERT INTO entradas (nombre, precio, evento_id, cantidad) VALUES (?, ?, ?, ?)";
+    const sql = "INSERT INTO entradas (nombre, precio, evento_id, cantidad, descripcion_corta) VALUES (?, ?, ?, ?, ?)";
 
-    db.query(sql, [datos.nombre, datos.precio, eventoId, datos.cantidad])
+    db.query(sql, [datos.nombre, datos.precio, eventoId, datos.cantidad, datos.descripcion_corta])
         .then(([resultado]) => res.status(201).json({ id_entrada: resultado.insertId }))
         .catch((err) => {
             if (err.code === "ER_DUP_ENTRY") {
@@ -68,10 +71,10 @@ router.put("/:id", middleware, perteneceAEvento(), (req, res) => {
     if (error) return res.status(400).send(error);
 
     const sql = `UPDATE entradas
-                 SET nombre = ?, precio = ?, cantidad = ?
+                 SET nombre = ?, precio = ?, cantidad = ?, descripcion_corta = ?
                  WHERE id_entrada = ? AND evento_id = ?`;
 
-    db.query(sql, [datos.nombre, datos.precio, datos.cantidad, id, eventoId])
+    db.query(sql, [datos.nombre, datos.precio, datos.cantidad, datos.descripcion_corta, id, eventoId])
         .then(([resultado]) => {
             if (resultado.affectedRows === 0) {  // nose modifico nada ,significa que la entrada no existe
                 return res.status(404).send("Entrada no encontrada");
