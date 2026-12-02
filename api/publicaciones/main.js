@@ -83,32 +83,33 @@ router.get("/org/:id", (req, res, next) => {
 
 
 //crear publicaciones con autorizacion
-router.post("/crear", middleware, perteneceAORG(1), async (req, res, next) => {
-    const { titulo, descripcion, img_url, organizador_id, activo } = req.body
+router.post("/crear", middleware, perteneceAORG(1), async (req, res) => {
+    const { titulo, descripcion, activo = 1 } = req.body;
 
-  try {
-        // Por defecto, la URL que escribió el usuario (puede venir vacía)
-        let imgUrl = req.body.img_url || "";
+    try {
+        let imgUrl = typeof req.body.img_url === "string"
+            ? req.body.img_url.trim()
+            : "";
 
-        // Si subió un archivo, tiene prioridad sobre la URL
+        // Si se subió un archivo, tiene prioridad sobre la URL.
         if (req.files?.imagen) {
             imgUrl = await guardarImagen(req.files.imagen, "publicaciones");
         }
 
-        const sql = "INSERT INTO publicaciones (titulo, descripcion, img_url, organizador_id, activo) VALUES (?, ?, ?, ? ,?)";
-        await db.query(sql, [titulo, descripcion, imgUrl, organizador_id, activo]);
+        const sql = `
+            INSERT INTO publicaciones
+                (titulo, descripcion, img_url, organizador_id, activo)
+            VALUES (?, ?, ?, ?, ?)
+        `;
 
-        res.status(201).send("Publicacion creada");
-        console.log("Se creó una publicacion");
+        await db.query(sql, [titulo, descripcion, imgUrl, req.org.id, activo]);
+
+        return res.status(201).send("Publicación creada");
     } catch (error) {
-        if (error.status) {
-            return res.status(error.status).send(error.message);
-        }
         console.error(error);
-        res.status(500).send("Ocurrio un error");
+        return res.status(500).send("Ocurrió un error");
     }
 });
-
 
 //eliminar organizacion
 router.delete("/:id", middleware, (req, res, next) => {
