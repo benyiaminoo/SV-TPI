@@ -1,6 +1,7 @@
 require('dotenv').config();
 const cors = require("cors")
 const express = require('express');
+const path = require("path");
 const apiRouter = require("./api/main")
 
 const {PORT} = process.env; 
@@ -10,6 +11,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Todo lo que esté en la carpeta uploads/ se puede pedir por URL
+app.use("/archivos", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api", apiRouter)
 

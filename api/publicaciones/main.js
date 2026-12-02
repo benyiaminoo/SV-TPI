@@ -1,8 +1,18 @@
 const router = require("express").Router()
 const db = require('../../db/conexion')
 
+const fileUpload = require("express-fileupload");
+const { guardarImagen } = require("../archivos");
+
 const middleware = require("../middleware");
 const perteneceAORG = require("../pertenece");
+
+
+router.use(fileUpload({
+    createParentPath: true,                  // crea uploads/publicaciones si no existe
+    limits: { fileSize: 5 * 1024 * 1024 },   // máximo 5 MB
+    abortOnLimit: true,                      // si pasa de 5 MB, responde 413 y corta
+}));
 
 //obtener publicaciones
 router.get("/", (req, res, next) => {
@@ -73,21 +83,31 @@ router.get("/org/:id", (req, res, next) => {
 
 
 //crear publicaciones con autorizacion
-router.post("/crear", middleware, perteneceAORG(1), (req, res, next) => {
+router.post("/crear", middleware, perteneceAORG(1), async (req, res, next) => {
     const { titulo, descripcion, img_url, organizador_id, activo } = req.body
 
-    const sql = "INSERT INTO publicaciones (titulo, descripcion, img_url, organizador_id, activo) VALUES (?, ?, ?, ? ,?)";
+  try {
+        // Por defecto, la URL que escribió el usuario (puede venir vacía)
+        let imgUrl = req.body.img_url || "";
 
-    db.query(sql, [titulo, descripcion, img_url, organizador_id, activo])
-        .then(() => {
-            res.status(201).send("Publicacion creada")
-            console.log("Se creó una publicacion")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
+        // Si subió un archivo, tiene prioridad sobre la URL
+        if (req.files?.imagen) {
+            imgUrl = await guardarImagen(req.files.imagen, "publicaciones");
+        }
+
+        const sql = "INSERT INTO publicaciones (titulo, descripcion, img_url, organizador_id, activo) VALUES (?, ?, ?, ? ,?)";
+        await db.query(sql, [titulo, descripcion, imgUrl, organizador_id, activo]);
+
+        res.status(201).send("Publicacion creada");
+        console.log("Se creó una publicacion");
+    } catch (error) {
+        if (error.status) {
+            return res.status(error.status).send(error.message);
+        }
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+});
 
 
 //eliminar organizacion
