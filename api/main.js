@@ -7,6 +7,7 @@ const publicacionRouter = require('./publicaciones/main');
 const eventosRouter = require("./eventos/main");
 const membresiaRouter = require("./membresia/main");
 const entradasRouter = require("./entradas/main")
+const CPRouter = require("./ControlPanel/main")
 
 const middleware = require("./middleware")
 
@@ -18,6 +19,7 @@ router.use("/eventos/:eventoId/entradas", entradasRouter);
 router.use("/eventos", eventosRouter);
 router.use("/membresia", membresiaRouter);
 router.use("/compras", comprasRouter);
+router.use("/controlPanel", CPRouter)
 
 
 router.get("/", (req, res, next) => {

@@ -63,7 +63,7 @@ router.get("/org/:id", (req, res, next) => {
     db.query(sql, [id])
         .then(([rows]) => {
             res.status(200).json(rows)
-            console.log("Se trajeron las publicaciones")
+            console.log(`Se trajeron las publicaciones de la organizacion N${id}`)
         })
         .catch((error) => {
             console.error(error);
