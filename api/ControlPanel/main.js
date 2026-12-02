@@ -25,26 +25,42 @@ router.get("/recaudado/:id", middleware, (req, res, next) => {
         })
 })
 
-//total entradas
-router.get("/entradas/:id", middleware, (req, res, next) => {
-    const { id } = req.params
-    const sql = `
-        SELECT SUM(d.cantidad) AS entradas_vendidas
-        FROM detalle_compras d
-        JOIN entradas e ON e.id_entrada = d.entrada_id
-        JOIN eventos ev ON ev.id_evento = e.evento_id
-        WHERE ev.organizacion_id = ?;`
+// Eventos de la organización y entradas vendidas por evento
+router.get("/entradas/:orgId", middleware, perteneceAORG(), async (req, res) => {
+    try {
+        const sql = `
+            SELECT
+                ev.id_evento,
+                ev.nombre,
+                ev.fecha,
+                ev.hora,
+                ev.capacidad,
+                ev.imagen,
+                COALESCE(ventas.entradas_vendidas, 0) AS entradas_vendidas
+            FROM eventos ev
+            LEFT JOIN (
+                SELECT
+                    en.evento_id,
+                    SUM(dc.cantidad) AS entradas_vendidas
+                FROM entradas en
+                JOIN detalle_compras dc
+                    ON dc.entrada_id = en.id_entrada
+                GROUP BY en.evento_id
+            ) ventas
+                ON ventas.evento_id = ev.id_evento
+            WHERE ev.organizacion_id = ?
+                AND ev.activo = 1
+            ORDER BY ev.fecha ASC
+        `;
 
-    db.query(sql, [id])
-        .then(([rows]) => {
-            res.status(200).json(rows)
-            console.log(`Se trajo el total de entradas de la org ${id}`)
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
+        const [eventos] = await db.query(sql, [req.org.id]);
+        return res.status(200).json(eventos);
+    } catch (error) {
+        console.error(error);
+        return res.status(500).send("No se pudieron cargar las entradas");
+    }
+});
+
 
 //total rrpp
 router.get("/RRPP/:id", middleware, (req, res, next) => {
