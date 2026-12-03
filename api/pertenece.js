@@ -1,5 +1,7 @@
 const db = require("../db/conexion")
 
+const ROL_DUENO = 1;
+
 function perteneceAORG(...rolesPermitidos) {
     return async (req, res, next) => {
         const organizacionId = req.params.orgId ?? req.body.organizacion_id ?? req.body.organizador_id;
@@ -34,4 +36,25 @@ function perteneceAORG(...rolesPermitidos) {
     }
 
 }
-module.exports = perteneceAORG;
+
+async function noEsDueno(req, res, next) {
+    if (!req.user) return res.status(401).send("Tenés que iniciar sesión");
+
+    try {
+        const [rows] = await db.query(
+            "SELECT organizacion_id FROM usuariosOrganizaciones WHERE usuario_id = ? AND rol_id = ? LIMIT 1",
+            [req.user.id, ROL_DUENO]
+        );
+
+        if (rows.length > 0) {
+            return res.status(409).send("Ya sos dueño de una organización");
+        }
+        next();
+    } catch (error) {
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+}
+
+
+module.exports = { perteneceAORG, noEsDueno };

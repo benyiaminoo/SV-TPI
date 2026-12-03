@@ -2,7 +2,7 @@ const router = require("express").Router()
 const db = require('../../db/conexion')
 
 const middleware = require("../middleware")
-const perteneceAOrg = require("../pertenece");
+const {perteneceAORG} = require("../pertenece");
 
 const fileUpload = require("express-fileupload");
 const { guardarImagen } = require("../archivos");
@@ -105,7 +105,7 @@ router.get("/org/:id", (req, res, next) => {
 
 
 //crear eventos con autorizacion
-router.post("/crear", middleware, perteneceAOrg(1), async (req, res, next) => {
+router.post("/crear", middleware, perteneceAORG(1), async (req, res, next) => {
     const { nombre, fecha, capacidad, imagen, lugar, hora, descripcion } = req.body
 
     try {

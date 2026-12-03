@@ -2,7 +2,7 @@ const router = require("express").Router()
 const db = require('../../db/conexion')
 
 const middleware = require("../middleware");
-const perteneceAORG = require("../pertenece");
+const {perteneceAORG} = require("../pertenece");
 
 //total recaudado
 router.get("/recaudado/:id", middleware, (req, res, next) => {

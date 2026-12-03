@@ -2,12 +2,24 @@ const router = require("express").Router()
 const db = require('../../db/conexion');
 const esSocio = require("../esSocio");
 
-const perteneceAORG = require("../pertenece")
+const {perteneceAORG, noEsDueno} = require("../pertenece")
+
 
 const middleware = require("../middleware")
 
 const ROL_DUENO = 1;
 const ROLES_ASIGNABLES = [2];
+
+const fileUpload = require("express-fileupload");
+const { guardarImagen } = require("../archivos");
+
+router.use(fileUpload({
+    createParentPath: true,                  // crea uploads/publicaciones si no existe
+    limits: { fileSize: 5 * 1024 * 1024 },   // máximo 5 MB
+    abortOnLimit: true,                      // si pasa de 5 MB, responde 413 y corta
+}));
+
+
 //obtener organizaciones
 router.get("/", (req, res, next) => {
 
@@ -167,41 +179,48 @@ router.get("/:id", (req, res, next) => {
 
 
 //crear org con autorizacion
-router.post("/crear", middleware, esSocio, async (req, res, next) => {
-    const { nombre, ubicacion } = req.body
-    const creacion = new Date().toISOString().split("T")[0];
+router.post("/crear", middleware, esSocio, noEsDueno, async (req, res) => {
+    console.log("LLEGÓ A /crear");
 
-    const usuarioId = req.user.id; //token
+    const { nombre, ubicacion } = req.body;
+    const creacion = new Date().toISOString().split("T")[0];
+    const usuarioId = req.user.id;
 
     const conexion = await db.getConnection();
 
     try {
+        // Si subió un archivo, se guarda y devuelve la URL (si no, queda vacía)
+        let portada = "";
+        if (req.files?.portada) {
+            portada = await guardarImagen(req.files.portada, "organizaciones");
+        }
+
         await conexion.beginTransaction();
 
         const [resultado] = await conexion.query(
-            "INSERT INTO organizaciones (nombre, ubicacion, creacion) VALUES (?, ?, ?)",
-            [nombre, ubicacion, creacion]
+            "INSERT INTO organizaciones (nombre, ubicacion, creacion, portada) VALUES (?, ?, ?, ?)",
+            [nombre, ubicacion, creacion, portada]
         );
-
         const organizacionId = resultado.insertId;
 
         await conexion.query(
             "INSERT INTO usuariosOrganizaciones (usuario_id, organizacion_id, rol_id) VALUES (?, ?, ?)",
             [usuarioId, organizacionId, ROL_DUENO]
-        )
+        );
 
         await conexion.commit();
-        res.status(201).json({ id_organizacion: organizacionId, nombre: nombre })
+        res.status(201).json({ id_organizacion: organizacionId, nombre });
     } catch (error) {
         await conexion.rollback();
+        if (error.status) {
+            return res.status(error.status).send(error.message);
+        }
         console.error(error);
         res.status(500).send("Ocurrio un error");
     } finally {
         conexion.release();
     }
-}
-
-)
+});
 
 
 //eliminar organizacion

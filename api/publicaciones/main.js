@@ -5,7 +5,7 @@ const fileUpload = require("express-fileupload");
 const { guardarImagen } = require("../archivos");
 
 const middleware = require("../middleware");
-const perteneceAORG = require("../pertenece");
+const {perteneceAORG} = require("../pertenece");
 
 
 router.use(fileUpload({
