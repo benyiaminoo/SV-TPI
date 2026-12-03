@@ -53,20 +53,30 @@ async function crearCompra(conexion, usuarioId, metodoPagoId) {
 }
 
 // Descuenta el stock de una entrada y devuelve su precio
-async function descontarStock(conexion, entradaId, cantidad) {
-    const [filas] = await conexion.query(
-        "SELECT nombre, precio FROM entradas WHERE id_entrada = ?",
-        [entradaId]
-    );
+async function descontarStock(conexion, entradaId, cantidad, eventoId = null) {
+    let sql = "SELECT nombre, precio FROM entradas WHERE id_entrada = ?";
+    const valores = [entradaId];
 
-    if (filas.length === 0) {
-        throw crearError(404, `La entrada ${entradaId} no existe`);
+    if (eventoId !== null) {
+        sql += " AND evento_id = ?";
+        valores.push(eventoId);
     }
 
-    // Descuenta solo si alcanza el stock. Si no alcanza, no modifica ninguna fila.
+    const [filas] = await conexion.query(sql, valores);
+
+    if (filas.length === 0) {
+        throw crearError(404, "La entrada no existe para este evento");
+    }
+
     const [resultado] = await conexion.query(
-        "UPDATE entradas SET cantidad = cantidad - ? WHERE id_entrada = ? AND cantidad >= ?",
-        [cantidad, entradaId, cantidad]
+        `UPDATE entradas
+         SET cantidad = cantidad - ?
+         WHERE id_entrada = ?
+           AND cantidad >= ?
+           ${eventoId !== null ? "AND evento_id = ?" : ""}`,
+        eventoId !== null
+            ? [cantidad, entradaId, cantidad, eventoId]
+            : [cantidad, entradaId, cantidad]
     );
 
     if (resultado.affectedRows === 0) {
@@ -75,7 +85,6 @@ async function descontarStock(conexion, entradaId, cantidad) {
 
     return filas[0].precio;
 }
-
 // Crea el detalle de la compra (una fila por tipo de entrada)
 async function crearDetalle(conexion, compraId, entradaId, cantidad, precioUnitario) {
     const subtotal = precioUnitario * cantidad;

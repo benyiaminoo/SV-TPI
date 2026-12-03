@@ -2,7 +2,7 @@ const router = require("express").Router()
 const db = require('../../db/conexion')
 
 const middleware = require("../middleware")
-const { perteneceAORG } = require("../pertenece");
+const {perteneceAORG} = require("../pertenece")
 
 const fileUpload = require("express-fileupload");
 const { guardarImagen } = require("../archivos");
@@ -105,7 +105,11 @@ router.get("/org/:id", (req, res, next) => {
 })
 
 
-router.get("/org/:orgId/archivados", middleware, perteneceAORG(), async (req, res) => {
+router.get(
+    "/org/:orgId/archivados",
+    middleware,
+    perteneceAORG(),
+    async (req, res) => {
         try {
             const [eventos] = await db.query(
                 `SELECT *
