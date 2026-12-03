@@ -30,7 +30,7 @@ app.get('/', function(req,res,next){
 app.listen(PORT, function(error){
     if (error) {
         console.error(error)
-        proccess.exit(1);
+        process.exit(1);
     }
     
     console.log(`Servidor escuchando en puerto ${PORT} `);
