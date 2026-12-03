@@ -35,6 +35,68 @@ router.get("/", (req, res, next) => {
             res.status(500).send("Ocurrio un error")
         })
 })
+
+router.put(
+    "/mias/:orgId",
+    middleware,
+    perteneceAORG(ROL_DUENO),
+    async (req, res) => {
+        const { nombre, ubicacion } = req.body;
+
+        if (!nombre?.trim() || !ubicacion?.trim()) {
+            return res.status(400).send(
+                "El nombre y la ubicación son obligatorios"
+            );
+        }
+
+        try {
+            const [organizaciones] = await db.query(
+                "SELECT portada FROM organizaciones WHERE id_org = ?",
+                [req.org.id]
+            );
+
+            if (organizaciones.length === 0) {
+                return res.status(404).send("Organización no encontrada");
+            }
+
+            // Si no subieron una imagen nueva, se conserva la existente.
+            let portada = organizaciones[0].portada || "";
+
+            if (req.files?.portada) {
+                portada = await guardarImagen(
+                    req.files.portada,
+                    "organizaciones"
+                );
+            }
+
+            await db.query(
+                `UPDATE organizaciones
+                 SET nombre = ?, ubicacion = ?, portada = ?
+                 WHERE id_org = ?`,
+                [
+                    nombre.trim(),
+                    ubicacion.trim(),
+                    portada,
+                    req.org.id,
+                ]
+            );
+
+            return res.status(200).json({
+                mensaje: "Organización actualizada",
+                portada,
+            });
+        } catch (error) {
+            if (error.status) {
+                return res.status(error.status).send(error.message);
+            }
+
+            console.error(error);
+            return res.status(500).send(
+                "No se pudo actualizar la organización"
+            );
+        }
+    }
+);
 // Listar el personal (sin el dueño). Solo el dueño.
 router.get("/:orgId/miembros", middleware, perteneceAORG(ROL_DUENO), (req, res) => {
     const sql = `
@@ -240,25 +302,5 @@ router.delete("/:id", middleware, (req, res, next) => {
         })
 
 })
-
-//actualizar organizacion
-router.put("/:id", middleware, (req, res, next) => {
-    const { id } = req.params;
-    const { nombre, ubicacion, creacion, portada, activo } = req.body
-
-    const sql = "UPDATE organizaciones SET nombre = ?, ubicacion = ?, creacion = ?, portada = ?, activo = ? WHERE id_org = ?"
-
-    db.query(sql, [nombre, ubicacion, creacion, portada, activo, id])
-        .then(() => {
-            res.status(201).send("Organización actualizada")
-            console.log("Se actualizó una organizacion")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
-
-
 
 module.exports = router;
