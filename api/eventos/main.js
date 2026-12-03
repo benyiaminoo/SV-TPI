@@ -104,6 +104,22 @@ router.get("/org/:id", (req, res, next) => {
         })
 })
 
+//cuenta la cantidad d eventos jaj
+router.get("/count/:id", (req, res, next) => {
+    const { id } = req.params
+    const sql = "SELECT COUNT(*) AS total_eventos FROM eventos WHERE organizacion_id = ? AND activo = 1 ORDER BY fecha ASC"
+
+    db.query(sql, [id])
+        .then(([rows]) => {
+            res.status(200).json(rows[0])
+            console.log("Se trajeron los eventos")
+        })
+        .catch((error) => {
+            console.error(error);
+            res.status(500).send("Ocurrio un error")
+        })
+})
+
 
 router.get(
     "/org/:orgId/archivados",
