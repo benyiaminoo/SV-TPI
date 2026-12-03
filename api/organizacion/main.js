@@ -7,7 +7,7 @@ const perteneceAORG = require("../pertenece")
 const middleware = require("../middleware")
 
 const ROL_DUENO = 1;
-
+const ROLES_ASIGNABLES = [2];
 //obtener organizaciones
 router.get("/", (req, res, next) => {
 
@@ -23,8 +23,64 @@ router.get("/", (req, res, next) => {
             res.status(500).send("Ocurrio un error")
         })
 })
+// Listar el personal (sin el dueño). Solo el dueño.
+router.get("/:orgId/miembros", middleware, perteneceAORG(ROL_DUENO), (req, res) => {
+    const sql = `
+        SELECT
+            usuarios.id_usuario,
+            usuarios.nombre,
+            usuarios.apellido,
+            usuarios.email,
+            usuariosOrganizaciones.rol_id
+        FROM usuariosOrganizaciones
+        JOIN usuarios
+            ON usuarios.id_usuario = usuariosOrganizaciones.usuario_id
+        WHERE usuariosOrganizaciones.organizacion_id = ?
+            AND usuariosOrganizaciones.rol_id <> ?
+            AND usuarios.activo = 1
+        ORDER BY usuarios.nombre`;
 
+    db.query(sql, [req.org.id, ROL_DUENO])
+        .then(([filas]) => res.status(200).json(filas))
+        .catch((error) => {
+            console.error(error);
+            res.status(500).send("Ocurrio un error");
+        });
+});
 
+// Agregar a alguien del personal por correo. Solo el dueño.
+router.post("/:orgId/miembros", middleware, perteneceAORG(ROL_DUENO), async (req, res) => {
+    const { email, rol_id } = req.body;
+    const rolId = Number(rol_id);
+
+    if (typeof email !== "string" || !email.trim() || !ROLES_ASIGNABLES.includes(rolId)) {
+        return res.status(400).send("Faltan datos o el rol no es válido");
+    }
+
+    try {
+        const [usuarios] = await db.query(
+            "SELECT id_usuario FROM usuarios WHERE email = ? AND activo = 1",
+            [email.trim()]
+        );
+
+        if (usuarios.length === 0) {
+            return res.status(404).send("No existe un usuario registrado con ese correo");
+        }
+
+        await db.query(
+            "INSERT INTO usuariosOrganizaciones (usuario_id, organizacion_id, rol_id) VALUES (?, ?, ?)",
+            [usuarios[0].id_usuario, req.org.id, rolId]
+        );
+
+        res.status(201).send("Miembro agregado");
+    } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).send("Ese usuario ya pertenece a la organización");
+        }
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+});
 
 // Organizaciones a las que pertenece el usuario logueado
 router.get("/mias", middleware, (req, res) => {
