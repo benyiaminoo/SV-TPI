@@ -19,12 +19,11 @@ router.get("/", (req, res, next) => {
 
     const { orden, limite } = req.query;
 
-    let sql = "SELECT p.id_publicacion, p.titulo, p.descripcion, p.img_url, p.organizador_id,  p.fecha_creacion, o.nombre, o.portada FROM publicaciones p INNER JOIN organizaciones o ON p.organizador_id = o.id_org WHERE p.activo = 1 "
+    let sql = "SELECT p.id_publicacion, p.titulo, p.descripcion, p.img_url, p.organizador_id,  p.fecha_creacion, o.nombre, o.portada FROM publicaciones p INNER JOIN organizaciones o ON p.organizador_id = o.id_org WHERE p.activo = 1 ORDER BY fecha_creacion DESC"
     const valores = [];
 
-    if (orden === "nuevo") {
-        sql += " ORDER BY fecha_creacion DESC"
-    } else if (orden === "viejo") {
+
+    if (orden === "viejo") {
         sql += " ORDER BY fecha_creacion ASC"
     }
 
@@ -129,24 +128,39 @@ router.delete("/:id", middleware, (req, res, next) => {
 
 })
 
-//actualizar organizacion
-router.put("/:id", middleware, (req, res, next) => {
+//actualizar publicacion
+router.put("/:id", middleware, perteneceAORG(1), async (req, res) => {
     const { id } = req.params;
-    const { titulo, descripcion, img_url, organizador_id, activo } = req.body
+    const { titulo, descripcion } = req.body;
 
-    const sql = "UPDATE publicaciones SET titulo = ?, descripcion = ?, img_url = ?, organizador_id = ?, activo = ? WHERE id_publicacion = ?"
+    try {
+        let imgUrl = typeof req.body.img_url === "string"
+            ? req.body.img_url.trim()
+            : "";
 
-    db.query(sql, [titulo, descripcion, img_url, organizador_id, activo, id])
-        .then(() => {
-            res.status(201).send("Publicación actualizada")
-            console.log("Se actualizó una publicacion")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
+        if (req.files?.imagen) {
+            imgUrl = await guardarImagen(req.files.imagen, "publicaciones");
+        }
 
+        // Si no llega imagen nueva, se conserva la actual
+        const sql = `
+            UPDATE publicaciones
+            SET titulo = ?, descripcion = ?, img_url = COALESCE(NULLIF(?, ''), img_url)
+            WHERE id_publicacion = ? AND organizador_id = ?
+        `;
+
+        const [resultado] = await db.query(sql, [titulo, descripcion, imgUrl, id, req.org.id]);
+
+        if (resultado.affectedRows === 0) {
+            return res.status(404).send("Publicación no encontrada");
+        }
+
+        return res.status(200).send("Publicación actualizada");
+    } catch (error) {
+        console.error(error);
+        return res.status(500).send("Ocurrió un error");
+    }
+});
 
 
 module.exports = router;
