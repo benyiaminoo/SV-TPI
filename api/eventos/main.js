@@ -187,24 +187,66 @@ router.delete("/:orgId/:id", middleware, perteneceAORG(1), async (req, res) => {
     }
 });
 
-//actualizar evento
-router.put("/:id", middleware, (req, res, next) => {
-    const { id } = req.params;
-    const { nombre, organizacion_id, inicio, capacidad, activo } = req.body
+router.put(
+    "/org/:orgId/:id",
+    middleware,
+    perteneceAORG(1),
+    async (req, res) => {
+        const { nombre, descripcion, fecha, hora, lugar, capacidad } = req.body;
+        const capacidadNumero = Number(capacidad);
 
-    const sql = "UPDATE eventos SET nombre = ?, organizacion_id = ?, inicio = ?, capacidad = ?, activo = ? WHERE id_evento = ?"
+        if (
+            !nombre?.trim() ||
+            !fecha ||
+            !hora ||
+            !lugar?.trim() ||
+            !Number.isInteger(capacidadNumero) ||
+            capacidadNumero < 1
+        ) {
+            return res.status(400).send("Revisa los datos del evento");
+        }
 
-    db.query(sql, [nombre, organizacion_id, inicio, capacidad, activo, id])
-        .then(() => {
-            res.status(201).send("evento actualizado")
-            console.log("Se actualizó un evento")
-        })
-        .catch((error) => {
+        try {
+            let imagen = "";
+
+            if (req.files?.imagen) {
+                imagen = await guardarImagen(req.files.imagen, "eventos");
+            }
+
+            const [resultado] = await db.query(
+                `UPDATE eventos
+                 SET nombre = ?,
+                     descripcion = ?,
+                     fecha = ?,
+                     hora = ?,
+                     lugar = ?,
+                     capacidad = ?,
+                     imagen = COALESCE(NULLIF(?, ''), imagen)
+                 WHERE id_evento = ?
+                   AND organizacion_id = ?`,
+                [
+                    nombre.trim(),
+                    descripcion?.trim() || "",
+                    fecha,
+                    hora,
+                    lugar.trim(),
+                    capacidadNumero,
+                    imagen,
+                    req.params.id,
+                    req.org.id,
+                ]
+            );
+
+            if (resultado.affectedRows === 0) {
+                return res.status(404).send("Evento no encontrado");
+            }
+
+            return res.status(200).json({ mensaje: "Evento actualizado" });
+        } catch (error) {
             console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
-
-
+            return res.status(500).send("No se pudo actualizar el evento");
+        }
+    }
+);
 
 module.exports = router;
