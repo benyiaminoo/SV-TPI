@@ -20,7 +20,7 @@ router.get("/", (req, res, next) => {
     const { orden, limite } = req.query;
 
 
-    let sql = "SELECT * FROM eventos"
+    let sql = "SELECT * FROM eventos WHERE activo = 1"
     const valores = [];
 
     if (orden === "nuevo") {
@@ -61,7 +61,8 @@ router.get("/destacados", async (req, res) => {
              GROUP BY ev.id_evento
              HAVING entradas_vendidas < ev.capacidad
              ORDER BY entradas_vendidas DESC
-             LIMIT 5`
+             LIMIT 5
+             `
         );
         res.status(200).json(rows);
     } catch (error) {
@@ -73,7 +74,7 @@ router.get("/destacados", async (req, res) => {
 //obtener eventos por id
 router.get("/:id", (req, res, next) => {
     const { id } = req.params
-    const sql = "SELECT * FROM eventos WHERE id_evento = ?"
+    const sql = "SELECT * FROM eventos WHERE id_evento = ? "
 
     db.query(sql, [id])
         .then(([rows]) => {
@@ -89,7 +90,7 @@ router.get("/:id", (req, res, next) => {
 //obtener eventos por id de organizacion
 router.get("/org/:id", (req, res, next) => {
     const { id } = req.params
-    const sql = "SELECT * FROM eventos WHERE organizacion_id = ? ORDER BY fecha ASC"
+    const sql = "SELECT * FROM eventos WHERE organizacion_id = ? AND activo = 1 ORDER BY fecha ASC"
 
     db.query(sql, [id])
         .then(([rows]) => {
@@ -101,6 +102,30 @@ router.get("/org/:id", (req, res, next) => {
             res.status(500).send("Ocurrio un error")
         })
 })
+
+
+router.get(
+    "/org/:orgId/archivados",
+    middleware,
+    perteneceAOrg(),
+    async (req, res) => {
+        try {
+            const [eventos] = await db.query(
+                `SELECT *
+                 FROM eventos
+                 WHERE organizacion_id = ?
+                   AND activo = 0
+                 ORDER BY fecha DESC`,
+                [req.org.id]
+            );
+
+            return res.status(200).json(eventos);
+        } catch (error) {
+            console.error(error);
+            return res.status(500).send("No se pudieron cargar los eventos finalizados");
+        }
+    }
+);
 
 
 

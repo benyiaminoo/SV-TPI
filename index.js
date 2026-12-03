@@ -4,9 +4,14 @@ const express = require('express');
 const path = require("path");
 const apiRouter = require("./api/main")
 
+const desactivarEventosVencidos = require("./api/eventos/funciones");
+
 const {PORT} = process.env; 
 
 const app = express();
+
+desactivarEventosVencidos();
+setInterval(desactivarEventosVencidos, 5 * 60 * 1000);
 
 app.use(cors());
 app.use(express.json());
