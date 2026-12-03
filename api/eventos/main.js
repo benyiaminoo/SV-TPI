@@ -2,10 +2,11 @@ const router = require("express").Router()
 const db = require('../../db/conexion')
 
 const middleware = require("../middleware")
-const {perteneceAORG} = require("../pertenece");
+const { perteneceAORG } = require("../pertenece");
 
 const fileUpload = require("express-fileupload");
 const { guardarImagen } = require("../archivos");
+const permitirRoles = require("../permisos");
 
 router.use(fileUpload({
     createParentPath: true,                  // crea uploads/publicaciones si no existe
@@ -104,11 +105,7 @@ router.get("/org/:id", (req, res, next) => {
 })
 
 
-router.get(
-    "/org/:orgId/archivados",
-    middleware,
-    perteneceAOrg(),
-    async (req, res) => {
+router.get("/org/:orgId/archivados", middleware, perteneceAORG(), async (req, res) => {
         try {
             const [eventos] = await db.query(
                 `SELECT *
@@ -157,22 +154,18 @@ router.post("/crear", middleware, perteneceAORG(1), async (req, res, next) => {
 });
 
 //eliminar evento
-router.delete("/:id", middleware, (req, res, next) => {
-    const { id } = req.params
-
-    const sql = "UPDATE eventos SET activo = 0 WHERE id_evento= ?";
-
-    db.query(sql, [id])
-        .then(() => {
-            res.status(201).send("Evento Eliminado")
-            console.log("Se eliminó un evento")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-
-})
+router.delete("/:orgId/:id", middleware, perteneceAORG(1), async (req, res) => {
+    try {
+        await db.query(
+            "UPDATE eventos SET activo = 0 WHERE id_evento = ? AND organizacion_id = ?",
+            [req.params.id, req.org.id]
+        );
+        res.status(200).send("Evento eliminado");
+    } catch (error) {
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+});
 
 //actualizar evento
 router.put("/:id", middleware, (req, res, next) => {
