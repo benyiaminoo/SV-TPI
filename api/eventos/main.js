@@ -48,6 +48,28 @@ router.get("/", (req, res, next) => {
         })
 })
 
+// obtener eventos destacados
+router.get("/destacados", async (req, res) => {
+    try {
+        const [rows] = await db.query(
+            `SELECT ev.*,
+                    COALESCE(SUM(d.cantidad), 0) AS entradas_vendidas
+             FROM eventos ev
+             LEFT JOIN entradas e ON e.evento_id = ev.id_evento
+             LEFT JOIN detalle_compras d ON d.entrada_id = e.id_entrada
+             WHERE ev.fecha >= CURDATE()
+             GROUP BY ev.id_evento
+             HAVING entradas_vendidas < ev.capacidad
+             ORDER BY entradas_vendidas DESC
+             LIMIT 5`
+        );
+        res.status(200).json(rows);
+    } catch (error) {
+        console.error(error);
+        res.status(500).send("Ocurrio un error");
+    }
+});
+
 //obtener eventos por id
 router.get("/:id", (req, res, next) => {
     const { id } = req.params

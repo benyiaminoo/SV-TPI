@@ -22,8 +22,11 @@ function validarEntrada({ nombre, precio, cantidad, descripcion_corta }) {
         return { error: "La descripción corta no es válida" };
     }
 
+    const corta = (descripcion_corta ?? "").toString().trim();
+    if (corta.length > 50) return { error: "La descripción corta puede tener hasta 50 caracteres" };
+
     return {
-        datos: { nombre: nombre.trim(), precio: precioNumero, cantidad: cantidadNumero, descripcion_corta: (descripcion_corta ?? "").trim() },
+        datos: { nombre: nombre.trim(), precio: precioNumero, cantidad: cantidadNumero, descripcion_corta: corta },
     };
 }
 
