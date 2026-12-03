@@ -74,24 +74,6 @@ router.delete("/:id", middleware,permitirRoles("admin"), (req, res, next) => {
 
 })
 
-//actualizar usuario
-router.put("/:id", middleware, (req, res, next) => {
-    const { id } = req.params;
-    const { nombre, apellido, dni, contrasena, email, activo } = req.body
-    const passHasheada = hashPass(contrasena);
-
-    const sql = "UPDATE usuarios SET nombre = ?, apellido = ?, dni = ?, contrasena = ?, email = ?, activo = ? WHERE id_usuario = ?"
-
-    db.query(sql, [nombre, apellido, dni, passHasheada, email, activo, id])
-        .then(() => {
-            res.status(201).send("Usuario actualizado")
-            console.log("Se actualizó un usuario")
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).send("Ocurrio un error")
-        })
-})
 
 
 module.exports = router;

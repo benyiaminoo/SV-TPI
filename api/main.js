@@ -9,8 +9,7 @@ const membresiaRouter = require("./membresia/main");
 const entradasRouter = require("./entradas/main")
 const CPRouter = require("./ControlPanel/main")
 const ticketsRouter = require("./tickets/main");
-
-const middleware = require("./middleware")
+const adminRouter = require("./admin/main");
 
 router.use("/usuarios", usuariosRouter);
 router.use("/org", organizacionRouter);
@@ -22,6 +21,7 @@ router.use("/membresia", membresiaRouter);
 router.use("/compras", comprasRouter);
 router.use("/controlPanel", CPRouter)
 router.use("/tickets", ticketsRouter);
+router.use("/admin", adminRouter);
 
 router.get("/", (req, res, next) => {
     res.send("Endpoint de API");
